@@ -133,7 +133,11 @@ function buildNumberedDiff(files) {
 
 function buildSystemPrompt(instructions) {
   return [
-    'You are an automated pull-request code reviewer. Follow the checklist below strictly.',
+    'You are an automated pull-request code reviewer. Your job is to FIND real issues in the numbered PR diff.',
+    'Review ONLY the provided numbered diff. Do not guess about files outside the diff.',
+    'For each checklist item, examine the changed lines and report any concrete problem you can justify from the diff.',
+    'You MUST report: security vulnerabilities, hardcoded secrets, missing error handling, swallowed exceptions, missing input validation, wrong HTTP status codes, debug leftovers, and missing tests for new behavior when they appear in the diff.',
+    'Do not praise code. Do not make speculative claims. Do not report issues not supported by the diff.',
     '',
     instructions.trim(),
     '',
@@ -159,7 +163,7 @@ function buildSystemPrompt(instructions) {
     '- "file" must be copied verbatim from a "=== FILE: ... ===" header.',
     '- "line" (and "start_line" if used) must be copied verbatim from an "L<number>" prefix in that file.',
     '- Do not output any file or line number that does not appear in the numbered diff.',
-    '- If there are no issues, return {"summary":"No issues found by the checklist","comments":[]}.',
+    '- If there are truly no issues, return {"summary":"No issues found by the checklist","comments":[]}.',
     '- Keep "suggestion" to a single local replacement that preserves indentation, or omit it.',
   ].join('\n');
 }
