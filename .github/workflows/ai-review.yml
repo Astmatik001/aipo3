@@ -3,14 +3,12 @@ name: ai-review
 on:
   pull_request:
     types: [opened, synchronize]
-  workflow_dispatch:
 
-# Minimal permissions: read code, read GitHub Models, comment on the PR.
-# No extra API key secret is needed: GitHub Models uses the built-in GITHUB_TOKEN.
+# Minimal permissions: read code and comment on the PR.
+# No secrets and no third-party API keys are needed: the LLM runs locally on the runner.
 permissions:
   contents: read
   pull-requests: write
-  models: read
 
 concurrency:
   group: ai-review-${{ github.event.pull_request.number }}
@@ -19,7 +17,7 @@ concurrency:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout PR head
         uses: actions/checkout@v4
@@ -48,11 +46,23 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Run review
+      - name: Install Ollama
+        run: curl -fsSL https://ollama.com/install.sh | sh
+
+      - name: Run review (local LLM via Ollama)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MODEL: ${{ vars.AI_REVIEW_MODEL || 'openai/gpt-4o-mini' }}
-        run: node scripts/review.js diff.txt .github/review-instructions.md > review.json
+          OLLAMA_HOST: http://127.0.0.1:11434
+          MODEL: ${{ vars.AI_REVIEW_MODEL || 'qwen2.5-coder:7b' }}
+        run: |
+          ollama serve > /tmp/ollama.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:11434/api/tags && break
+            sleep 2
+          done
+          ollama pull "$MODEL"
+          node scripts/review.js diff.txt .github/review-instructions.md > review.json
 
       - name: Post review
         if: always()
