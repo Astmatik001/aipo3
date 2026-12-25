@@ -63,6 +63,8 @@ jobs:
           done
           ollama pull "$MODEL"
           node scripts/review.js diff.txt .github/review-instructions.md > review.json
+          echo "----- review.json -----"
+          cat review.json
 
       - name: Post review
         if: always()
