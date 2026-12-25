@@ -3,12 +3,14 @@ name: ai-review
 on:
   pull_request:
     types: [opened, synchronize]
+  workflow_dispatch:
 
 # Minimal permissions: read code, read GitHub Models, comment on the PR.
 # No extra API key secret is needed: GitHub Models uses the built-in GITHUB_TOKEN.
 permissions:
   contents: read
   pull-requests: write
+  models: read
 
 concurrency:
   group: ai-review-${{ github.event.pull_request.number }}
