@@ -1,0 +1,9 @@
+name: diag
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "event=${{ github.event_name }}"
