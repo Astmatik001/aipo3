@@ -14,13 +14,13 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT_MODEL = process.env.MODEL || 'qwen2.5-coder:7b';
+const DEFAULT_MODEL = process.env.MODEL || 'qwen2.5-coder:3b';
 const OLLAMA_HOST = process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
 const OLLAMA_CHAT_ENDPOINT = `${OLLAMA_HOST.replace(/\/$/, '')}/api/chat`;
 const MAX_DIFF_LINES = 600; // added + removed lines
 const MAX_DIFF_FILES = 20;
 const MAX_COMMENTS = 10;
-const REQUEST_TIMEOUT_MS = 180000;
+const REQUEST_TIMEOUT_MS = 240000;
 
 const IGNORE_PATH =
   /(\.lock$|(^|\/)package-lock\.json$|(^|\/)yarn\.lock$|(^|\/)pnpm-lock\.yaml$|(^|\/)dist\/|(^|\/)generated\/)/i;
