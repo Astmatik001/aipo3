@@ -2,26 +2,25 @@
 'use strict';
 
 // AI code-review script for the GitHub Actions workflow.
-// Reads a three-dot PR diff and a markdown checklist, calls GitHub Models using
-// the built-in GITHUB_TOKEN, validates every finding against parsed diff lines,
-// and prints a single JSON object { summary, comments } to stdout.
+// Reads a three-dot PR diff and a markdown checklist, calls a local open-weight LLM
+// served by Ollama on the Actions runner, validates every finding against parsed diff
+// lines, and prints a single JSON object { summary, comments } to stdout.
 //
 // Design goals:
+// - free and VPN-independent: no external LLM API and no secret key needed;
 // - never send the whole repository to the model (only the filtered diff);
-// - never crash the workflow: any API/parse/validation error becomes a fallback summary;
-// - never print the token or log secrets.
+// - never crash the workflow: any API/parse/validation error becomes a fallback summary.
 
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT_MODEL = process.env.MODEL || 'openai/gpt-4o-mini';
-const MODELS_ENDPOINT =
-  process.env.GITHUB_MODELS_ENDPOINT ||
-  'https://models.github.ai/inference/chat/completions';
+const DEFAULT_MODEL = process.env.MODEL || 'qwen2.5-coder:7b';
+const OLLAMA_HOST = process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
+const OLLAMA_CHAT_ENDPOINT = `${OLLAMA_HOST.replace(/\/$/, '')}/api/chat`;
 const MAX_DIFF_LINES = 600; // added + removed lines
 const MAX_DIFF_FILES = 20;
 const MAX_COMMENTS = 10;
-const REQUEST_TIMEOUT_MS = 60000;
+const REQUEST_TIMEOUT_MS = 180000;
 
 const IGNORE_PATH =
   /(\.lock$|(^|\/)package-lock\.json$|(^|\/)yarn\.lock$|(^|\/)pnpm-lock\.yaml$|(^|\/)dist\/|(^|\/)generated\/)/i;
@@ -184,15 +183,13 @@ function extractJson(text) {
 }
 
 async function callModel(instructions, numberedDiff) {
-  const token = process.env.GITHUB_TOKEN;
-  if (!token) {
-    throw new Error('GITHUB_TOKEN is not available');
-  }
-
+  // The model runs locally on the Actions runner via Ollama: free, no API key,
+  // no external LLM service and no VPN required.
   const body = {
     model: DEFAULT_MODEL,
-    temperature: 0.1,
-    max_tokens: 4000,
+    stream: false,
+    format: 'json', // Ollama JSON mode: reduces malformed-output failures
+    options: { temperature: 0.1 },
     messages: [
       { role: 'system', content: buildSystemPrompt(instructions) },
       {
@@ -207,30 +204,19 @@ async function callModel(instructions, numberedDiff) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(MODELS_ENDPOINT, {
+    const response = await fetch(OLLAMA_CHAT_ENDPOINT, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
-        'Content-Type': 'application/json',
-        'X-GitHub-Api-Version': '2022-11-28',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: controller.signal,
     });
 
     if (!response.ok) {
-      // Never echo response bodies that might contain credentials; status code is enough.
-      throw new Error(`GitHub Models HTTP ${response.status}`);
+      throw new Error(`Ollama HTTP ${response.status}`);
     }
 
     const data = await response.json();
-    let content = data && data.choices && data.choices[0] && data.choices[0].message
-      ? data.choices[0].message.content
-      : null;
-    if (Array.isArray(content)) {
-      content = content.map((part) => (typeof part === 'string' ? part : part.text || '')).join('');
-    }
+    const content = data && data.message && data.message.content;
     if (typeof content !== 'string' || !content.trim()) {
       throw new Error('Empty model response');
     }
