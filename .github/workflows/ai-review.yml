@@ -1,4 +1,4 @@
-name: ai-review
+﻿name: ai-review
 
 on:
   pull_request:
@@ -73,7 +73,7 @@ jobs:
             const fence = String.fromCharCode(96).repeat(3);
             const headSha = context.payload.pull_request.head.sha;
 
-            let summary = 'AI-ревью: замечаний нет';
+            let summary = 'AI-СЂРµРІСЊСЋ: Р·Р°РјРµС‡Р°РЅРёР№ РЅРµС‚';
             let comments = [];
 
             try {
@@ -81,7 +81,7 @@ jobs:
               summary = result.summary || summary;
               comments = Array.isArray(result.comments) ? result.comments : [];
             } catch (err) {
-              summary = 'AI-ревью недоступно: не удалось получить результат ревью. Проверьте лог шага Run review.';
+              summary = 'AI-СЂРµРІСЊСЋ РЅРµРґРѕСЃС‚СѓРїРЅРѕ: РЅРµ СѓРґР°Р»РѕСЃСЊ РїРѕР»СѓС‡РёС‚СЊ СЂРµР·СѓР»СЊС‚Р°С‚ СЂРµРІСЊСЋ. РџСЂРѕРІРµСЂСЊС‚Рµ Р»РѕРі С€Р°РіР° Run review.';
             }
 
             // Second safety net: only publish comments on lines really present in the diff.
@@ -129,7 +129,7 @@ jobs:
               });
             }
             if (dropped.length > 0) {
-              summary += '\n\n### Замечания вне diff (не опубликованы как строчные)\n' + dropped.join('\n');
+              summary += '\n\n### Р—Р°РјРµС‡Р°РЅРёСЏ РІРЅРµ diff (РЅРµ РѕРїСѓР±Р»РёРєРѕРІР°РЅС‹ РєР°Рє СЃС‚СЂРѕС‡РЅС‹Рµ)\n' + dropped.join('\n');
             }
 
             const baseReview = {
@@ -153,3 +153,4 @@ jobs:
                 core.warning('Could not publish AI review: ' + secondErr.message);
               }
             }
+
