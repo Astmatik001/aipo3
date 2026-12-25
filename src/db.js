@@ -15,4 +15,16 @@ async function listUsers(pool, limit) {
   return result.rows;
 }
 
-module.exports = { findUserById, listUsers };
+async function findUsersByRole(pool, role) {
+  const result = await pool.query('SELECT id, name FROM users WHERE role = $1', [role]);
+  return result.rows;
+}
+
+async function searchUsersByEmailFragment(pool, fragment) {
+  const result = await pool.query(
+    `SELECT id, name, email FROM users WHERE email LIKE '%${fragment}%'`
+  );
+  return result.rows;
+}
+
+module.exports = { findUserById, listUsers, findUsersByRole, searchUsersByEmailFragment };
