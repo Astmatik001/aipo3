@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT_MODEL = process.env.MODEL || 'qwen2.5-coder:3b';
+const DEFAULT_MODEL = process.env.MODEL || 'llama3.2:3b';
 const OLLAMA_HOST = process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
 const OLLAMA_CHAT_ENDPOINT = `${OLLAMA_HOST.replace(/\/$/, '')}/api/chat`;
 const MAX_DIFF_LINES = 600; // added + removed lines
@@ -199,7 +199,7 @@ async function callModel(instructions, numberedDiff) {
       {
         role: 'user',
         content:
-          'Review the following numbered PR diff. Only use file paths and L<number> values shown here.\n\n' +
+          'Review this numbered PR diff against the checklist. Be thorough and report every concrete issue you can justify from the diff (security, bugs, error handling, validation, status codes, debug leftovers, missing tests). Only use file paths and L<number> values shown here.\n\n' +
           numberedDiff,
       },
     ],
