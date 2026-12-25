@@ -52,7 +52,7 @@ jobs:
       - name: Run review (local LLM via Ollama)
         env:
           OLLAMA_HOST: http://127.0.0.1:11434
-          MODEL: ${{ vars.AI_REVIEW_MODEL || 'llama3.2:3b' }}
+          MODEL: ${{ vars.AI_REVIEW_MODEL || 'qwen2.5-coder:1.5b' }}
         run: |
           ollama serve > /tmp/ollama.log 2>&1 &
           SERVER_PID=$!
@@ -63,8 +63,6 @@ jobs:
           done
           ollama pull "$MODEL"
           node scripts/review.js diff.txt .github/review-instructions.md > review.json
-          echo "----- review.json -----"
-          cat review.json
 
       - name: Post review
         if: always()
