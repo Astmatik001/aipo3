@@ -1,4 +1,4 @@
-﻿name: ai-review
+name: ai-review
 
 on:
   pull_request:
