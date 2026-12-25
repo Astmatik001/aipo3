@@ -264,7 +264,7 @@ function validateReview(raw, files) {
       startLine === null ||
       (Number.isInteger(startLine) && info && info.lines.has(startLine) && startLine <= line);
 
-    const text = `**${severity}** (${file}:${Number.isInteger(line) ? line : '?'})${reason ? ' вЂ” ' + reason : ''}: ${message}`;
+    const text = `**${severity}** (${file}:${Number.isInteger(line) ? line : '?'})${reason ? ' — ' + reason : ''}: ${message}`;
 
     if (!validLine || !validStart) {
       unplaced.push(text);
