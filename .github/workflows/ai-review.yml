@@ -1,0 +1,144 @@
+name: ai-review
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+# Minimal permissions: read code, read GitHub Models, comment on the PR.
+# No extra API key secret is needed: GitHub Models uses the built-in GITHUB_TOKEN.
+permissions:
+  contents: read
+  pull-requests: write
+  models: read
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Fetch base branch
+        run: git fetch origin ${{ github.event.pull_request.base.ref }}
+
+      - name: Get PR diff (three-dot)
+        run: |
+          git diff origin/${{ github.event.pull_request.base.ref }}...${{ github.event.pull_request.head.sha }} \
+            -- . \
+            ':(exclude)*.lock' \
+            ':(exclude)package-lock.json' \
+            ':(exclude)yarn.lock' \
+            ':(exclude)pnpm-lock.yaml' \
+            ':(exclude)dist/*' \
+            ':(exclude)generated/*' \
+            > diff.txt
+          wc -l diff.txt
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run review
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODEL: ${{ vars.AI_REVIEW_MODEL || 'openai/gpt-4o-mini' }}
+        run: node scripts/review.js diff.txt .github/review-instructions.md > review.json
+
+      - name: Post review
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const fence = String.fromCharCode(96).repeat(3);
+            const headSha = context.payload.pull_request.head.sha;
+
+            let summary = 'AI-ревью: замечаний нет';
+            let comments = [];
+
+            try {
+              const result = JSON.parse(fs.readFileSync('review.json', 'utf8'));
+              summary = result.summary || summary;
+              comments = Array.isArray(result.comments) ? result.comments : [];
+            } catch (err) {
+              summary = 'AI-ревью недоступно: не удалось получить результат ревью. Проверьте лог шага Run review.';
+            }
+
+            // Second safety net: only publish comments on lines really present in the diff.
+            // One invalid line causes GitHub API 422 and rejects the whole review.
+            const diffLines = (() => {
+              try { return fs.readFileSync('diff.txt', 'utf8').split(/\r?\n/); }
+              catch (_) { return []; }
+            })();
+            const valid = new Set();
+            let file = null;
+            let newLine = 0;
+            for (const line of diffLines) {
+              if (line.startsWith('+++ ')) {
+                file = line.slice(4).split('\t')[0].replace(/^b\//, '');
+              } else if (line.startsWith('@@ ')) {
+                const m = /@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+                newLine = m ? Number(m[1]) : 0;
+              } else if (file && newLine > 0) {
+                if (line.startsWith('+')) { valid.add(file + ':' + newLine); newLine++; }
+                else if (line.startsWith('-')) { /* no new-version line */ }
+                else if (line.startsWith(' ') || line === '') { valid.add(file + ':' + newLine); newLine++; }
+              }
+            }
+
+            const dropped = [];
+            const safeComments = [];
+            for (const c of comments) {
+              const line = Number(c.line);
+              const startLine = c.start_line === undefined || c.start_line === null ? null : Number(c.start_line);
+              const okLine = Number.isInteger(line) && valid.has(c.file + ':' + line);
+              const okStart = startLine === null ||
+                (Number.isInteger(startLine) && startLine <= line && valid.has(c.file + ':' + startLine));
+              if (!okLine || !okStart) {
+                dropped.push(`- ${c.severity || 'info'} (${c.file}:${line}) ${c.message || ''}`);
+                continue;
+              }
+              safeComments.push({
+                path: c.file,
+                line,
+                ...(startLine !== null && startLine !== line ? { start_line: startLine, start_side: 'RIGHT' } : {}),
+                side: 'RIGHT',
+                body: '**' + (c.severity || 'info') + '**: ' + (c.message || '') +
+                  (c.reason ? '\n\n' + c.reason : '') +
+                  (c.suggestion ? '\n\n' + fence + 'suggestion\n' + c.suggestion + '\n' + fence : '')
+              });
+            }
+            if (dropped.length > 0) {
+              summary += '\n\n### Замечания вне diff (не опубликованы как строчные)\n' + dropped.join('\n');
+            }
+
+            const baseReview = {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+              commit_id: headSha,
+              event: 'COMMENT',
+              body: summary,
+              comments: safeComments
+            };
+
+            try {
+              await github.rest.pulls.createReview(baseReview);
+            } catch (err) {
+              // Never fail the workflow on a publishing error: retry without line comments.
+              core.warning('Inline comments were rejected (' + err.status + '), posting summary only.');
+              try {
+                await github.rest.pulls.createReview({ ...baseReview, comments: [] });
+              } catch (secondErr) {
+                core.warning('Could not publish AI review: ' + secondErr.message);
+              }
+            }

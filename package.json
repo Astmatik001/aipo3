@@ -1,0 +1,11 @@
+{
+  "name": "aipo3-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "Demo project for AI code review CI lab",
+  "scripts": {
+    "test": "node --test",
+    "start": "node src/app.js"
+  }
+}
