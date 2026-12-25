@@ -1,4 +1,4 @@
-﻿# AI code-review бот в CI — отчёт
+# AI code-review бот в CI — отчёт
 
 Репозиторий: `Astmatik001/aipo3`  
 Тестовый PR: [#1 «Add user search endpoints (AI review test PR)»](https://github.com/Astmatik001/aipo3/pull/1) (`feature/user-search` → `main`)

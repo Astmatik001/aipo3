@@ -264,7 +264,7 @@ function validateReview(raw, files) {
       startLine === null ||
       (Number.isInteger(startLine) && info && info.lines.has(startLine) && startLine <= line);
 
-    const text = `**${severity}** (${file}:${Number.isInteger(line) ? line : '?'})${reason ? ' вЂ” ' + reason : ''}: ${message}`;
+    const text = `**${severity}** (${file}:${Number.isInteger(line) ? line : '?'})${reason ? ' — ' + reason : ''}: ${message}`;
 
     if (!validLine || !validStart) {
       unplaced.push(text);
@@ -311,7 +311,7 @@ async function main() {
 
   if (changedLines > MAX_DIFF_LINES || fileCount > MAX_DIFF_FILES) {
     output({
-      summary: `PR СЃР»РёС€РєРѕРј Р±РѕР»СЊС€РѕР№ РґР»СЏ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРѕРіРѕ СЂРµРІСЊСЋ (${changedLines} РёР·РјРµРЅС‘РЅРЅС‹С… СЃС‚СЂРѕРє, ${fileCount} С„Р°Р№Р»РѕРІ; РїРѕСЂРѕРі: ${MAX_DIFF_LINES} СЃС‚СЂРѕРє / ${MAX_DIFF_FILES} С„Р°Р№Р»РѕРІ), review РїСЂРѕРїСѓС‰РµРЅ.`,
+      summary: `PR слишком большой для автоматического ревью (${changedLines} изменённых строк, ${fileCount} файлов; порог: ${MAX_DIFF_LINES} строк / ${MAX_DIFF_FILES} файлов), review пропущен.`,
       comments: [],
     });
     return;
@@ -342,7 +342,7 @@ async function main() {
   const result = validateReview(parsed, files);
   if (result.unplaced.length > 0) {
     result.summary +=
-      '\n\n### Р—Р°РјРµС‡Р°РЅРёСЏ РІРЅРµ diff (РЅРµ РѕРїСѓР±Р»РёРєРѕРІР°РЅС‹ РєР°Рє СЃС‚СЂРѕС‡РЅС‹Рµ)\n' +
+      '\n\n### Замечания вне diff (не опубликованы как строчные)\n' +
       result.unplaced.map((t) => `- ${t}`).join('\n');
   }
   output({ summary: result.summary, comments: result.comments });
